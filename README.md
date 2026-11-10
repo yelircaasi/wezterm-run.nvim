@@ -219,6 +219,9 @@ wezterm --config-file $HOME/repos/wezterm-run.nvim/for_wezterm/wezterm-cfg-for-d
 
 ## Roadmap
 
+- [ ] add unit tests:
+  - [busted](https://github.com/lunarmodules/busted)
+  - [template](https://github.com/ColinKennedy/nvim-best-practices-plugin-template)
 - [ ] convert to tl types: [wezterm-types](https://github.com/DrKJeff16/wezterm-types)
 - [ ] read: [lua options](https://wezterm.org/config/lua/general.html)
 - [ ] read: [wezterm](https://wezterm.org/config/lua/wezterm/index.html)

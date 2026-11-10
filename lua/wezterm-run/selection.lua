@@ -44,7 +44,13 @@ end
 ---   send current 'block'; otherwise fall back to sending line.
 function M.get_current_block()
 	print("CALLING selection.get_current_block")
-	-- Attempt treesitter first
+	-- Attempt markdown first
+	local code, lang, _ = M.get_code_inside_markdown_block()
+	if code then
+		return code
+	end
+
+	-- Attempt treesitter next
 	local ok, node = pcall(vim.treesitter.get_node)
 	if ok and node then
 		-- Walk up the tree to find a meaningful top-level block:
@@ -120,6 +126,72 @@ function M.get_current_block()
 	-- Treesitter unavailable or returned nothing: fall back to current line.
 	local line = vim.api.nvim_get_current_line()
 	return line
+end
+
+--- Get the code inside the fenced code block containing the cursor.
+--- Only meaningful in markdown-ish buffers. Returns nil + filetype hint
+--- if the cursor is not inside a fenced code block.
+---@return string|nil code        The extracted code (without fence lines)
+---@return string|nil ft          Language identifier from the fence info string
+---@return integer|nil start_row  Buffer row (0-indexed) just after the opening fence
+function M.get_code_inside_markdown_block()
+	print("CALLING selection.get_code_inside_markdown_block")
+
+	local bufnr = vim.api.nvim_get_current_buf()
+	local filetype = vim.bo[bufnr].filetype
+	if filetype ~= "markdown" and filetype ~= "markdown.mdx" and filetype ~= "rmd" then
+		return nil, nil, nil
+	end
+
+	local cursor = vim.api.nvim_win_get_cursor(0)
+	local row = cursor[1] - 1 -- 0-indexed
+	local total_lines = vim.api.nvim_buf_line_count(bufnr)
+
+	-- Find the opening fence at or above the cursor.
+	local open_idx = nil
+	local fence_char = nil
+	local fence_len = nil
+	local lang = nil
+
+	-- If the cursor is *on* the opening fence line, we still want to treat
+	-- the block as starting below it; scan upward from the cursor.
+	for i = row, 0, -1 do
+		local line = vim.api.nvim_buf_get_lines(bufnr, i, i + 1, true)[1] or ""
+		local ch, len, info = line:match("^%s*(`+)%s*([%w%+%._%-]*)%s*$")
+		if ch and #ch >= 3 then
+			open_idx = i
+			fence_char = ch:sub(1, 1)
+			fence_len = #ch
+			lang = (info ~= "" and info) or nil
+			break
+		end
+	end
+	if not open_idx then
+		return nil, nil, nil
+	end
+
+	-- Find the matching closing fence below.
+	local close_idx = nil
+	for i = open_idx + 1, total_lines - 1 do
+		local line = vim.api.nvim_buf_get_lines(bufnr, i, i + 1, true)[1] or ""
+		local ch, len = line:match("^%s*(`+)%s*$")
+		if ch and #ch >= fence_len and ch:sub(1, 1) == fence_char then
+			close_idx = i
+			break
+		end
+	end
+	-- Unterminated fence: treat end-of-buffer as the closing point.
+	if not close_idx then
+		close_idx = total_lines - 1
+	end
+
+	-- Cursor must be strictly between the fences.
+	if row <= open_idx or row >= close_idx then
+		return nil, nil, nil
+	end
+
+	local code_lines = vim.api.nvim_buf_get_lines(bufnr, open_idx + 1, close_idx, false)
+	return table.concat(code_lines, "\n"), lang, open_idx + 1
 end
 
 return M
