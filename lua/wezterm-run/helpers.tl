@@ -1,3 +1,5 @@
+-- TODO: this file will move to utils.tl
+
 local M = {}
 
 --- Run a shell command and return stdout (trimmed), together with exit code.

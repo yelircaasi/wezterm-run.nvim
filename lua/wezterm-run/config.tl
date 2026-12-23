@@ -1,3 +1,5 @@
+
+
 ---@enum DirectionKeys
 local direction_keys = {
 	h = "Left",
